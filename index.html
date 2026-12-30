@@ -25,6 +25,7 @@ button:focus-visible { outline: 3px solid #a87a34; outline-offset: 4px; }
 .literka[aria-pressed="true"] { background: #68794b; color: #fffaf0; border-color: #68794b; }
 #karteczki { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
 #karteczki[hidden] { display: none; }
+#komunikat { text-align: center; color: var(--braz); font-size: 15px; }
 .karteczka { min-height: 64px; padding: 12px 6px; border: 1px solid #dfcfac; border-radius: 9px; background: #fffdf6; color: #51683c; font-weight: bold; font-size: clamp(20px, 5vw, 29px); box-shadow: 0 3px 7px #80623c17; overflow-wrap: anywhere; }
 .karteczka[aria-pressed="true"] { border-color: #a4ac7d; background: #eff0da; }
 .iskry { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -48,6 +49,7 @@ button:focus-visible { outline: 3px solid #a87a34; outline-offset: 4px; }
 </div>
 <nav id="literki" aria-label="Wybierz literę"></nav>
 <section id="karteczki" aria-label="Wybierz przebranie" hidden></section>
+<p id="komunikat" role="status" hidden></p>
 </main>
 <script>
 // Tu dopisujemy kolejne zasoby. Bez zmieniania silnika.
@@ -66,13 +68,56 @@ const karteczki = document.getElementById("karteczki");
 const iskry = document.getElementById("iskry");
 const zwykly = zwykliIgnasie[Math.floor(Math.random() * zwykliIgnasie.length)];
 let aktualnePrzebranie = null;
+let numerPrzemiany = 0;
+const obrazki = new Map();
+const komunikat = document.getElementById("komunikat");
+
+// Pobieramy obrazek tylko raz; po błędzie kolejna próba może go pobrać ponownie.
+function wczytajObraz(plik) {
+  if (!obrazki.has(plik)) {
+    const obraz = new Image();
+    const gotowy = new Promise((resolve, reject) => {
+      obraz.onload = () => resolve(obraz);
+      obraz.onerror = () => reject(new Error("Nie udało się wczytać " + plik));
+      obraz.src = adres + plik;
+    });
+    obrazki.set(plik, gotowy);
+    gotowy.catch(() => {
+      if (obrazki.get(plik) === gotowy) obrazki.delete(plik);
+    });
+  }
+  return obrazki.get(plik);
+}
 
 ignas.src = adres + zwykly;
 szafa.src = adres + "szafa.png";
+wczytajObraz(zwykly).catch(() => {});
 
-function pokazPostac(plik, nazwa) {
+async function pokazPostac(plik, nazwa, przebranie = null) {
+  const numer = ++numerPrzemiany;
+  komunikat.hidden = true;
+  let obraz;
+  const gotowy = wczytajObraz(plik);
+  try {
+    obraz = await gotowy;
+    if (obraz.decode) await obraz.decode();
+  } catch (blad) {
+    if (obrazki.get(plik) === gotowy) obrazki.delete(plik);
+    if (numer === numerPrzemiany) {
+      komunikat.textContent = "Przebranie nie zdążyło się wczytać. Spróbuj jeszcze raz.";
+      komunikat.hidden = false;
+    }
+    return;
+  }
+  // Jeżeli kliknięto inny wyraz w trakcie pobierania, wygrywa ostatni wybór.
+  if (numer !== numerPrzemiany) return;
+
+  aktualnePrzebranie = przebranie;
+  for (const k of karteczki.children) {
+    k.setAttribute("aria-pressed", k.textContent === przebranie ? "true" : "false");
+  }
   ignas.classList.remove("zmiana");
-  ignas.src = adres + plik;
+  ignas.src = obraz.src;
   ignas.alt = nazwa;
   void ignas.offsetWidth;
   ignas.classList.add("zmiana");
@@ -111,11 +156,9 @@ function otworzPrzegrodke(litera) {
     kartka.className = "karteczka";
     kartka.textContent = nazwa;
     kartka.setAttribute("aria-pressed", aktualnePrzebranie === nazwa ? "true" : "false");
-    kartka.onclick = () => {
-      aktualnePrzebranie = nazwa;
-      for (const k of karteczki.children) k.setAttribute("aria-pressed", k === kartka ? "true" : "false");
-      pokazPostac(plik, "Ignaś — " + nazwa);
-    };
+    // Obrazki zaczynają się ładować już podczas czytania karteczek.
+    wczytajObraz(plik).catch(() => {});
+    kartka.onclick = () => pokazPostac(plik, "Ignaś — " + nazwa, nazwa);
     karteczki.appendChild(kartka);
   }
   karteczki.hidden = false;
@@ -131,11 +174,7 @@ for (const litera of Object.keys(garderoba)) {
   przycisk.onclick = () => otworzPrzegrodke(litera);
   literki.appendChild(przycisk);
 }
-document.getElementById("zwykly").onclick = () => {
-  aktualnePrzebranie = null;
-  pokazPostac(zwykly, "Ignaś");
-  for (const k of karteczki.children) k.setAttribute("aria-pressed", "false");
-};
+document.getElementById("zwykly").onclick = () => pokazPostac(zwykly, "Ignaś");
 </script>
 </body>
 </html>
