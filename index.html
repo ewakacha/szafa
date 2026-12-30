@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fcf8ed">
+<title>Karnawałowa szafa Ignasia</title>
+<style>
+* { box-sizing: border-box; }
+:root { color-scheme: light; --papier: #fcf8ed; --oliwka: #596f3e; --zloty: #c99a4e; --braz: #8a653d; }
+body { margin: 0; min-height: 100vh; background: var(--papier); color: var(--oliwka); font-family: "Nunito", "Trebuchet MS", Arial, sans-serif; }
+main { width: min(100%, 620px); margin: 0 auto; padding: 18px 16px 24px; }
+h1 { margin: 4px 0 16px; text-align: center; font-size: clamp(26px, 6vw, 42px); line-height: 1.15; font-weight: 700; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #a87a34; outline-offset: 4px; }
+.scena { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 14px; min-height: 245px; position: relative; margin-bottom: 20px; padding: 12px 0 0; }
+.szafa { width: 100%; height: clamp(175px, 54vw, 310px); object-fit: contain; object-position: center bottom; }
+.postac { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#ignas { display: block; width: 100%; height: clamp(175px, 54vw, 310px); object-fit: contain; object-position: center bottom; }
+#ignas.zmiana { animation: pojawienie .45s ease-out; }
+@keyframes pojawienie { from { opacity: .25; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+#zwykly { background: none; border: 0; font-size: 15px; padding: 7px 14px; color: var(--braz); }
+#literki { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 0 18px; }
+.literka { min-width: 59px; min-height: 58px; border: 1px solid #cdba8c; background: #f3ead1; color: #64734b; border-radius: 12px; font-size: 32px; font-weight: 700; box-shadow: 0 2px 0 #d9c8a4; }
+.literka[aria-pressed="true"] { background: #68794b; color: #fffaf0; border-color: #68794b; }
+#karteczki { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
+#karteczki[hidden] { display: none; }
+.karteczka { min-height: 64px; padding: 12px 6px; border: 1px solid #dfcfac; border-radius: 9px; background: #fffdf6; color: #51683c; font-weight: bold; font-size: clamp(20px, 5vw, 29px); box-shadow: 0 3px 7px #80623c17; overflow-wrap: anywhere; }
+.karteczka[aria-pressed="true"] { border-color: #a4ac7d; background: #eff0da; }
+.iskry { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.iskra { position: absolute; left: 50%; top: 50%; color: #cda149; font-size: 24px; opacity: 0; animation: iskra .75s ease-out both; }
+@keyframes iskra { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.5); } 100% { opacity: 0; transform: translate(var(--x),var(--y)) scale(1.2); } }
+@media (hover: hover) { .karteczka:hover, .literka:hover { filter: brightness(.97); } }
+@media (max-width: 350px) { main { padding-inline: 10px; } #karteczki { gap: 7px; grid-template-columns: repeat(auto-fit,minmax(85px,1fr)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } .iskry { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Karnawałowa szafa Ignasia</h1>
+<div class="scena">
+  <img id="szafa" class="szafa" alt="Zaczarowana szafa">
+  <div class="postac">
+    <img id="ignas" alt="Ignaś">
+    <div class="iskry" id="iskry" aria-hidden="true"></div>
+    <button id="zwykly" type="button" aria-label="Wróć do zwykłego Ignasia">Ignaś</button>
+  </div>
+</div>
+<nav id="literki" aria-label="Wybierz literę"></nav>
+<section id="karteczki" aria-label="Wybierz przebranie" hidden></section>
+</main>
+<script>
+// Tu dopisujemy kolejne zasoby. Bez zmieniania silnika.
+const adres = "https://raw.githubusercontent.com/ewakacha/elementarzyk/main/";
+const zwykliIgnasie = ["ignas1.png", "ignas2.png", "ignas3.png", "ignas4.png", "ignas5.png"];
+const garderoba = {
+  B: { "bóbr": "ignas_bobr.png", "baranek": "ignas_baranek.png", "bocian": "ignas_bocian.png" },
+  S: { "strażak": "ignas_strazak.png", "słoń": "ignas_slon.png", "smok": "ignas_smok.png" },
+  Ż: { "żyrafa": "ignas_zyrafa.png", "żaba": "ignas_zaba.png", "żółw": "ignas_zolw.png" }
+};
+
+const ignas = document.getElementById("ignas");
+const szafa = document.getElementById("szafa");
+const literki = document.getElementById("literki");
+const karteczki = document.getElementById("karteczki");
+const iskry = document.getElementById("iskry");
+const zwykly = zwykliIgnasie[Math.floor(Math.random() * zwykliIgnasie.length)];
+let aktualnePrzebranie = null;
+
+ignas.src = adres + zwykly;
+szafa.src = adres + "szafa.png";
+
+function pokazPostac(plik, nazwa) {
+  ignas.classList.remove("zmiana");
+  ignas.src = adres + plik;
+  ignas.alt = nazwa;
+  void ignas.offsetWidth;
+  ignas.classList.add("zmiana");
+  iskry.replaceChildren();
+  for (let i = 0; i < 9; i++) {
+    const iskra = document.createElement("span");
+    iskra.className = "iskra";
+    iskra.textContent = "✦";
+    const kat = i * Math.PI * 2 / 9;
+    const odleglosc = 40 + Math.random() * 65;
+    iskra.style.setProperty("--x", Math.cos(kat) * odleglosc + "px");
+    iskra.style.setProperty("--y", Math.sin(kat) * odleglosc + "px");
+    iskry.appendChild(iskra);
+    setTimeout(() => iskra.remove(), 850);
+  }
+}
+
+function otworzPrzegrodke(litera) {
+  szafa.src = adres + "szafa_otwarta.png";
+  for (const guzik of literki.children) {
+    guzik.setAttribute("aria-pressed", guzik.textContent === litera ? "true" : "false");
+  }
+  karteczki.replaceChildren();
+
+  // Maksymalnie trzy różne wyrazy z puli tej literki.
+  const pula = Object.entries(garderoba[litera]);
+  const wylosowane = [];
+  while (pula.length && wylosowane.length < 3) {
+    const numer = Math.floor(Math.random() * pula.length);
+    wylosowane.push(pula.splice(numer, 1)[0]);
+  }
+
+  for (const [nazwa, plik] of wylosowane) {
+    const kartka = document.createElement("button");
+    kartka.type = "button";
+    kartka.className = "karteczka";
+    kartka.textContent = nazwa;
+    kartka.setAttribute("aria-pressed", aktualnePrzebranie === nazwa ? "true" : "false");
+    kartka.onclick = () => {
+      aktualnePrzebranie = nazwa;
+      for (const k of karteczki.children) k.setAttribute("aria-pressed", k === kartka ? "true" : "false");
+      pokazPostac(plik, "Ignaś — " + nazwa);
+    };
+    karteczki.appendChild(kartka);
+  }
+  karteczki.hidden = false;
+}
+
+// Kolejne literki pojawiają się automatycznie.
+for (const litera of Object.keys(garderoba)) {
+  const przycisk = document.createElement("button");
+  przycisk.type = "button";
+  przycisk.className = "literka";
+  przycisk.textContent = litera;
+  przycisk.setAttribute("aria-pressed", "false");
+  przycisk.onclick = () => otworzPrzegrodke(litera);
+  literki.appendChild(przycisk);
+}
+document.getElementById("zwykly").onclick = () => {
+  aktualnePrzebranie = null;
+  pokazPostac(zwykly, "Ignaś");
+  for (const k of karteczki.children) k.setAttribute("aria-pressed", "false");
+};
+</script>
+</body>
+</html>
